@@ -1,0 +1,6 @@
+{
+  "name": "GENUS POS",
+  "description": "Bangladesh Retail Pharmacy Management & Fast POS - STEP 3 Medicine Master & Inventory System",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

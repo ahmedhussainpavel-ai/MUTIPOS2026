@@ -1,0 +1,103 @@
+name: Windows Release Build & CI/CD Pipeline
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release Version (e.g. 1.0.0)'
+        required: false
+        default: '1.0.0'
+
+jobs:
+  build-windows:
+    name: Build Windows EXE & MSI Installers
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v3
+
+      - name: Verify Java Environment
+        run: |
+          java -version
+          javac -version
+
+      - name: Install WiX Toolset
+        run: |
+          choco install wix -y --no-progress
+          "C:\Program Files (x86)\WiX Toolset v3.11\bin" >> $env:GITHUB_PATH
+
+      - name: Discover Desktop Gradle Tasks
+        run: |
+          ./gradlew :desktopApp:tasks --all
+
+      - name: Compile Desktop App
+        run: |
+          ./gradlew :desktopApp:compileKotlinJvm
+
+      - name: Build Windows EXE Installer
+        run: |
+          ./gradlew :desktopApp:packageExe
+
+      - name: Build Windows MSI Installer
+        run: |
+          ./gradlew :desktopApp:packageMsi
+
+      - name: Verify & Inspect Generated Installers
+        id: verify
+        shell: powershell
+        run: |
+          Write-Host "=== Searching for Generated Windows Installers ==="
+          $exeFiles = Get-ChildItem -Path "desktopApp/build" -Recurse -Filter "*.exe" | Where-Object { $_.FullName -notmatch "tmp" -and $_.FullName -notmatch "kotlin" }
+          $msiFiles = Get-ChildItem -Path "desktopApp/build" -Recurse -Filter "*.msi"
+
+          if ($exeFiles) {
+            Write-Host "FOUND EXE:" $exeFiles.FullName
+            $exeHash = (Get-FileHash -Path $exeFiles.FullName -Algorithm SHA256).Hash
+            $exeSize = (Get-Item $exeFiles.FullName).Length
+            Write-Host "EXE Size: $exeSize bytes"
+            Write-Host "EXE SHA256: $exeHash"
+          } else {
+            Write-Error "EXE file not found in desktopApp/build!"
+          }
+
+          if ($msiFiles) {
+            Write-Host "FOUND MSI:" $msiFiles.FullName
+            $msiHash = (Get-FileHash -Path $msiFiles.FullName -Algorithm SHA256).Hash
+            $msiSize = (Get-Item $msiFiles.FullName).Length
+            Write-Host "MSI Size: $msiSize bytes"
+            Write-Host "MSI SHA256: $msiHash"
+          } else {
+            Write-Error "MSI file not found in desktopApp/build!"
+          }
+
+          if (-not $exeFiles -or -not $msiFiles) {
+            exit 1
+          }
+
+      - name: Upload Windows EXE Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: GenusPOS-Windows-EXE
+          path: desktopApp/build/compose/binaries/main/**/*.exe
+          if-no-files-found: error
+
+      - name: Upload Windows MSI Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: GenusPOS-Windows-MSI
+          path: desktopApp/build/compose/binaries/main/**/*.msi
+          if-no-files-found: error
