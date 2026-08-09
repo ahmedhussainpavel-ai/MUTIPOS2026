@@ -6,22 +6,47 @@ import androidx.room.PrimaryKey
 @Entity(tableName = "clients")
 data class ClientEntity(
     @PrimaryKey val clientId: String,
-    val companyName: String,
-    val ownerName: String,
-    val phone: String,
+    val clientCode: String = "",
+    val companyName: String = "",
+    val businessName: String = "",
+    val ownerName: String = "",
+    val phone: String = "",
+    val mobile: String = "",
+    val email: String = "",
+    val address: String = "",
+    val pharmacyLicenseNumber: String = "",
+    val licenseKey: String = "",
+    val status: String = "ACTIVE", // ACTIVE, SUSPENDED, EXPIRED, BLOCKED
+    val createdAt: Long = System.currentTimeMillis(),
+    val updatedAt: Long = System.currentTimeMillis()
+)
+
+@Entity(tableName = "licenses")
+data class LicenseEntity(
+    @PrimaryKey val licenseId: String,
+    val clientId: String,
     val licenseKey: String,
-    val status: String = "Active", // Active, Suspended, Expired
-    val createdAt: Long = System.currentTimeMillis()
+    val plan: String = "12 Months", // Monthly, 6 Months, 12 Months, Custom
+    val status: String = "ACTIVE", // ACTIVE, TRIAL, EXPIRED, SUSPENDED, REVOKED
+    val maxWindowsDevices: Int = 5,
+    val maxAndroidDevices: Int = 1,
+    val subscriptionStart: Long = System.currentTimeMillis(),
+    val subscriptionEnd: Long = System.currentTimeMillis() + 365L * 24 * 3600 * 1000,
+    val offlineGraceDays: Int = 7,
+    val lastSuccessfulValidation: Long = System.currentTimeMillis(),
+    val createdAt: Long = System.currentTimeMillis(),
+    val updatedAt: Long = System.currentTimeMillis()
 )
 
 @Entity(tableName = "subscriptions")
 data class SubscriptionEntity(
     @PrimaryKey val subscriptionId: String,
     val clientId: String,
-    val planId: String, // Basic, Professional, Enterprise
-    val startDate: String,
-    val expiryDate: String,
-    val status: String, // Active, Grace Period, Expired, Suspended, Cancelled
+    val licenseId: String = "",
+    val planId: String = "12 Months", // Monthly, 6 Months, 12 Months, Custom
+    val startDate: String = "",
+    val expiryDate: String = "",
+    val status: String = "ACTIVE", // ACTIVE, EXPIRING_SOON, EXPIRED, SUSPENDED, CANCELLED
     val autoRenew: Boolean = true,
     val gracePeriodDays: Int = 7,
     val offlineToken: String = ""
@@ -31,12 +56,15 @@ data class SubscriptionEntity(
 data class DeviceEntity(
     @PrimaryKey val deviceId: String,
     val clientId: String,
-    val platform: String, // Windows, Android, Web
+    val licenseId: String = "",
+    val deviceType: String = "WINDOWS", // WINDOWS, ANDROID
     val deviceName: String,
-    val activationStatus: String, // Active, Deactivated
+    val deviceFingerprint: String = "",
+    val platform: String = "Windows", // Windows, Android, Web
+    val appVersion: String = "1.0.0",
+    val activationStatus: String = "ACTIVE", // ACTIVE, DEACTIVATED, BLOCKED
     val activatedAt: Long = System.currentTimeMillis(),
     val lastSeenAt: Long = System.currentTimeMillis(),
-    val appVersion: String = "1.0.0",
     val deactivatedAt: Long? = null
 )
 
@@ -55,9 +83,13 @@ data class UserEntity(
 data class AuditLogEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val clientId: String,
-    val userId: String,
-    val action: String,
-    val details: String,
+    val licenseId: String = "",
+    val deviceId: String = "",
+    val userId: String = "",
+    val action: String, // LICENSE_CREATED, LICENSE_ACTIVATED, LICENSE_VALIDATED, DEVICE_ACTIVATED, DEVICE_DEACTIVATED, DEVICE_BLOCKED, SUBSCRIPTION_EXTENDED, LICENSE_SUSPENDED, LICENSE_REVOKED
+    val details: String = "",
+    val performedBy: String = "",
+    val metadata: String = "",
     val timestamp: Long = System.currentTimeMillis()
 )
 

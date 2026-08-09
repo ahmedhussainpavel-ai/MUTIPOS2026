@@ -1,5 +1,8 @@
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 
+val appVersionName: String by rootProject.extra
+val appVersionCode: Int by rootProject.extra
+
 plugins {
     kotlin("jvm")
     alias(libs.plugins.kotlinCompose)
@@ -25,7 +28,7 @@ compose.desktop {
         nativeDistributions {
             targetFormats(TargetFormat.Exe, TargetFormat.Msi)
             packageName = "GenusPOS"
-            packageVersion = "1.0.0"
+            packageVersion = "${appVersionName.substringBeforeLast(".")}.$appVersionCode"
             description = "GENUS POS - Commercial Pharmacy & Retail Management System"
             copyright = "© 2026 GENUS POS. All rights reserved."
             vendor = "GENUS Software Solutions"

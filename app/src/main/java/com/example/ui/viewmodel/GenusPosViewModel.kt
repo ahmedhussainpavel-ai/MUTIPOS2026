@@ -325,7 +325,8 @@ class GenusPosViewModel(application: Application) : AndroidViewModel(application
         db.salesReturnDao(),
         db.expenseCategoryDao(),
         db.expenseDao(),
-        db.cashTransactionDao()
+        db.cashTransactionDao(),
+        db.licenseDao()
     )
 
     val clientId = "GP-CLIENT-88219"

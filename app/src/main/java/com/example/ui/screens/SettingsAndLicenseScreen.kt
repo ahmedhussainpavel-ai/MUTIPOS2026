@@ -77,17 +77,28 @@ fun SettingsAndLicenseScreen(
                             fontSize = 15.sp,
                             color = EmeraldDark
                         )
-                        Surface(
-                            color = Color(0xFFD1FAE5),
-                            shape = RoundedCornerShape(6.dp)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            Text(
-                                text = client?.status ?: "Active",
-                                color = EmeraldDark,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                            )
+                            val (badgeBg, badgeText, badgeColor) = when ((client?.status ?: "ACTIVE").uppercase()) {
+                                "ACTIVE" -> Triple(Color(0xFFD1FAE5), "🟢 সক্রিয়", EmeraldDark)
+                                "EXPIRING_SOON" -> Triple(Color(0xFFFEF3C7), "🟡 মেয়াদ শেষের পথে", Color(0xFFB45309))
+                                "EXPIRED" -> Triple(Color(0xFFFEE2E2), "🔴 মেয়াদ শেষ", Color(0xFFB91C1C))
+                                else -> Triple(Color(0xFFF1F5F9), "⚫ স্থগিত", Color(0xFF475569))
+                            }
+                            Surface(
+                                color = badgeBg,
+                                shape = RoundedCornerShape(6.dp)
+                            ) {
+                                Text(
+                                    text = badgeText,
+                                    color = badgeColor,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                )
+                            }
                         }
                     }
 
@@ -95,11 +106,14 @@ fun SettingsAndLicenseScreen(
                     Divider()
                     Spacer(modifier = Modifier.height(12.dp))
 
-                    DetailRow("Client ID", client?.clientId ?: "GP-CLIENT-88219")
-                    DetailRow(if (isBn) "ফার্মেসীর নাম" else "Pharmacy Name", client?.companyName ?: "মেসার্স আল-মদীনা ফার্মেসী")
+                    DetailRow(if (isBn) "লাইসেন্স" else "License ID", subscription?.subscriptionId ?: "LIC-BD-88219")
+                    DetailRow(if (isBn) "লাইসেন্স নম্বর" else "License Key", client?.licenseKey ?: "GENUS-BD-7K4P-X92M-8QTR")
+                    DetailRow(if (isBn) "ব্যবসা প্রতিষ্ঠানের নাম" else "Business Name", client?.companyName ?: "মেসার্স আল-মদীনা ফার্মেসী")
                     DetailRow(if (isBn) "মালিকের নাম" else "Owner Name", client?.ownerName ?: "মোহাম্মদ রফিকুল ইসলাম")
-                    DetailRow(if (isBn) "মোবাইল নম্বর" else "Phone", client?.phone ?: "01711-987654")
-                    DetailRow(if (isBn) "লাইসেন্স কি (Key)" else "License Key", client?.licenseKey ?: "GNS-PRO-2026-BD88219")
+                    DetailRow(if (isBn) "ড্রাগ লাইসেন্স নং" else "Drug License No", client?.pharmacyLicenseNumber ?: "DGDA-DHK-2025-08129")
+                    DetailRow(if (isBn) "মেয়াদ" else "Expiry Date", subscription?.expiryDate ?: "2026-12-31")
+                    DetailRow(if (isBn) "সক্রিয় ডিভাইস (Windows PC)" else "Active Windows PC", "$activeWindowsCount / 5")
+                    DetailRow(if (isBn) "সক্রিয় ডিভাইস (Android)" else "Active Android", "$activeAndroidCount / 1")
                 }
             }
         }

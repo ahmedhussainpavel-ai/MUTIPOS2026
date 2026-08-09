@@ -40,14 +40,6 @@ jobs:
           choco install wix -y --no-progress
           "C:\Program Files (x86)\WiX Toolset v3.11\bin" >> $env:GITHUB_PATH
 
-      - name: Discover Desktop Gradle Tasks
-        run: |
-          ./gradlew :desktopApp:tasks --all
-
-      - name: Compile Desktop App
-        run: |
-          ./gradlew :desktopApp:compileKotlinJvm
-
       - name: Build Windows EXE Installer
         run: |
           ./gradlew :desktopApp:packageExe

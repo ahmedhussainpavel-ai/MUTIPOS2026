@@ -6,20 +6,59 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface ClientDao {
-    @Query("SELECT * FROM clients WHERE clientId = :clientId")
+    @Query("SELECT * FROM clients WHERE clientId = :clientId LIMIT 1")
     fun getClientById(clientId: String): Flow<ClientEntity?>
+
+    @Query("SELECT * FROM clients WHERE clientId = :clientId LIMIT 1")
+    suspend fun getClientByIdDirect(clientId: String): ClientEntity?
 
     @Query("SELECT * FROM clients")
     fun getAllClients(): Flow<List<ClientEntity>>
 
+    @Query("SELECT * FROM clients")
+    suspend fun getAllClientsDirect(): List<ClientEntity>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertClient(client: ClientEntity)
+
+    @Query("UPDATE clients SET status = :status, updatedAt = :updatedAt WHERE clientId = :clientId")
+    suspend fun updateClientStatus(clientId: String, status: String, updatedAt: Long = System.currentTimeMillis())
+}
+
+@Dao
+interface LicenseDao {
+    @Query("SELECT * FROM licenses WHERE licenseId = :licenseId LIMIT 1")
+    suspend fun getLicenseById(licenseId: String): LicenseEntity?
+
+    @Query("SELECT * FROM licenses WHERE licenseKey = :licenseKey LIMIT 1")
+    suspend fun getLicenseByKey(licenseKey: String): LicenseEntity?
+
+    @Query("SELECT * FROM licenses WHERE clientId = :clientId LIMIT 1")
+    fun getLicenseForClient(clientId: String): Flow<LicenseEntity?>
+
+    @Query("SELECT * FROM licenses WHERE clientId = :clientId LIMIT 1")
+    suspend fun getLicenseForClientDirect(clientId: String): LicenseEntity?
+
+    @Query("SELECT * FROM licenses")
+    fun getAllLicenses(): Flow<List<LicenseEntity>>
+
+    @Query("SELECT * FROM licenses")
+    suspend fun getAllLicensesDirect(): List<LicenseEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertLicense(license: LicenseEntity)
+
+    @Query("UPDATE licenses SET status = :status, updatedAt = :updatedAt WHERE licenseId = :licenseId")
+    suspend fun updateLicenseStatus(licenseId: String, status: String, updatedAt: Long = System.currentTimeMillis())
 }
 
 @Dao
 interface SubscriptionDao {
     @Query("SELECT * FROM subscriptions WHERE clientId = :clientId LIMIT 1")
     fun getSubscriptionForClient(clientId: String): Flow<SubscriptionEntity?>
+
+    @Query("SELECT * FROM subscriptions WHERE clientId = :clientId LIMIT 1")
+    suspend fun getSubscriptionForClientDirect(clientId: String): SubscriptionEntity?
 
     @Query("SELECT * FROM subscriptions")
     fun getAllSubscriptions(): Flow<List<SubscriptionEntity>>
@@ -33,14 +72,32 @@ interface DeviceDao {
     @Query("SELECT * FROM devices WHERE clientId = :clientId ORDER BY activatedAt DESC")
     fun getDevicesForClient(clientId: String): Flow<List<DeviceEntity>>
 
-    @Query("SELECT COUNT(*) FROM devices WHERE clientId = :clientId AND platform = :platform AND activationStatus = 'Active'")
-    suspend fun getActiveDeviceCount(clientId: String, platform: String): Int
+    @Query("SELECT * FROM devices WHERE clientId = :clientId")
+    suspend fun getDevicesForClientDirect(clientId: String): List<DeviceEntity>
+
+    @Query("SELECT * FROM devices")
+    suspend fun getAllDevicesDirect(): List<DeviceEntity>
+
+    @Query("SELECT COUNT(*) FROM devices WHERE clientId = :clientId AND (deviceType = :type OR platform = :type OR (deviceType = 'WINDOWS' AND :type = 'Windows') OR (deviceType = 'ANDROID' AND :type = 'Android')) AND (activationStatus = 'ACTIVE' OR activationStatus = 'Active')")
+    suspend fun getActiveDeviceCount(clientId: String, type: String): Int
+
+    @Query("SELECT * FROM devices WHERE deviceFingerprint = :fingerprint AND clientId = :clientId LIMIT 1")
+    suspend fun getDeviceByFingerprint(fingerprint: String, clientId: String): DeviceEntity?
+
+    @Query("SELECT * FROM devices WHERE deviceId = :deviceId LIMIT 1")
+    suspend fun getDeviceById(deviceId: String): DeviceEntity?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertDevice(device: DeviceEntity)
 
-    @Query("UPDATE devices SET activationStatus = 'Deactivated', deactivatedAt = :deactivatedAt WHERE deviceId = :deviceId")
+    @Query("UPDATE devices SET activationStatus = :status, deactivatedAt = :deactivatedAt WHERE deviceId = :deviceId")
+    suspend fun updateDeviceStatus(deviceId: String, status: String, deactivatedAt: Long? = System.currentTimeMillis())
+
+    @Query("UPDATE devices SET activationStatus = 'DEACTIVATED', deactivatedAt = :deactivatedAt WHERE deviceId = :deviceId")
     suspend fun deactivateDevice(deviceId: String, deactivatedAt: Long = System.currentTimeMillis())
+
+    @Query("UPDATE devices SET lastSeenAt = :lastSeenAt WHERE deviceId = :deviceId")
+    suspend fun updateLastSeen(deviceId: String, lastSeenAt: Long = System.currentTimeMillis())
 
     @Query("DELETE FROM devices WHERE deviceId = :deviceId")
     suspend fun deleteDevice(deviceId: String)
@@ -54,6 +111,9 @@ interface UserDao {
     @Query("SELECT * FROM users WHERE clientId = :clientId")
     fun getUsersForClient(clientId: String): Flow<List<UserEntity>>
 
+    @Query("SELECT * FROM users")
+    suspend fun getAllUsersDirect(): List<UserEntity>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertUser(user: UserEntity)
 }
@@ -62,6 +122,9 @@ interface UserDao {
 interface AuditLogDao {
     @Query("SELECT * FROM audit_logs WHERE clientId = :clientId ORDER BY timestamp DESC LIMIT 50")
     fun getLogsForClient(clientId: String): Flow<List<AuditLogEntity>>
+
+    @Query("SELECT * FROM audit_logs ORDER BY timestamp DESC")
+    fun getAllLogs(): Flow<List<AuditLogEntity>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertLog(log: AuditLogEntity)
@@ -307,6 +370,9 @@ interface CustomerLedgerDao {
 interface SalesReturnDao {
     @Query("SELECT * FROM sales_returns ORDER BY createdAt DESC")
     fun getAllReturns(): Flow<List<SalesReturnEntity>>
+
+    @Query("SELECT * FROM sales_returns ORDER BY createdAt DESC")
+    suspend fun getAllReturnsDirect(): List<SalesReturnEntity>
 
     @Query("SELECT * FROM sales_returns WHERE customerId = :customerId ORDER BY createdAt DESC")
     fun getReturnsForCustomer(customerId: String): Flow<List<SalesReturnEntity>>

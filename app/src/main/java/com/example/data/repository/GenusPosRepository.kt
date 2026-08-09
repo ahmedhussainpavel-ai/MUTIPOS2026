@@ -33,15 +33,36 @@ class GenusPosRepository(
     private val salesReturnDao: SalesReturnDao? = null,
     private val expenseCategoryDao: ExpenseCategoryDao? = null,
     private val expenseDao: ExpenseDao? = null,
-    private val cashTransactionDao: CashTransactionDao? = null
+    private val cashTransactionDao: CashTransactionDao? = null,
+    private val licenseDao: LicenseDao? = null
 ) {
     fun getClient(clientId: String): Flow<ClientEntity?> = clientDao.getClientById(clientId)
+    suspend fun getClientDirect(clientId: String): ClientEntity? = clientDao.getClientByIdDirect(clientId)
+    suspend fun insertClient(client: ClientEntity) = clientDao.insertClient(client)
+    suspend fun updateClientStatus(clientId: String, status: String) = clientDao.updateClientStatus(clientId, status)
     
     fun getSubscription(clientId: String): Flow<SubscriptionEntity?> = subscriptionDao.getSubscriptionForClient(clientId)
+    suspend fun getSubscriptionDirect(clientId: String): SubscriptionEntity? = subscriptionDao.getSubscriptionForClientDirect(clientId)
+    suspend fun insertSubscription(subscription: SubscriptionEntity) = subscriptionDao.insertSubscription(subscription)
+
+    fun getLicense(clientId: String): Flow<LicenseEntity?> = licenseDao?.getLicenseForClient(clientId) ?: flowOf(null)
+    suspend fun getLicenseDirect(clientId: String): LicenseEntity? = licenseDao?.getLicenseForClientDirect(clientId)
+    suspend fun getLicenseByKey(licenseKey: String): LicenseEntity? = licenseDao?.getLicenseByKey(licenseKey)
+    suspend fun insertLicense(license: LicenseEntity) { licenseDao?.insertLicense(license) }
+    suspend fun updateLicenseStatus(licenseId: String, status: String) { licenseDao?.updateLicenseStatus(licenseId, status) }
     
     fun getDevices(clientId: String): Flow<List<DeviceEntity>> = deviceDao.getDevicesForClient(clientId)
+    suspend fun getDevicesDirect(clientId: String): List<DeviceEntity> = deviceDao.getDevicesForClientDirect(clientId)
+    suspend fun getDeviceByFingerprint(fingerprint: String, clientId: String): DeviceEntity? = deviceDao.getDeviceByFingerprint(fingerprint, clientId)
+    suspend fun getDeviceById(deviceId: String): DeviceEntity? = deviceDao.getDeviceById(deviceId)
+    suspend fun insertDevice(device: DeviceEntity) = deviceDao.insertDevice(device)
+    suspend fun updateDeviceStatus(deviceId: String, status: String) = deviceDao.updateDeviceStatus(deviceId, status)
+    suspend fun deactivateDevice(deviceId: String) = deviceDao.deactivateDevice(deviceId)
+    suspend fun deleteDevice(deviceId: String) = deviceDao.deleteDevice(deviceId)
     
     fun getAuditLogs(clientId: String): Flow<List<AuditLogEntity>> = auditLogDao.getLogsForClient(clientId)
+    fun getAllAuditLogs(): Flow<List<AuditLogEntity>> = auditLogDao.getAllLogs()
+    suspend fun insertAuditLog(log: AuditLogEntity) = auditLogDao.insertLog(log)
 
     // Master Data
     fun getAllCompanies(): Flow<List<CompanyEntity>> = companyDao.getAllCompanies()

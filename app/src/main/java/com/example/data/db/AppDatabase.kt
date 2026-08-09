@@ -14,6 +14,7 @@ import kotlinx.coroutines.launch
 @Database(
     entities = [
         ClientEntity::class,
+        LicenseEntity::class,
         SubscriptionEntity::class,
         DeviceEntity::class,
         UserEntity::class,
@@ -43,12 +44,13 @@ import kotlinx.coroutines.launch
         ExpenseEntity::class,
         CashTransactionEntity::class
     ],
-    version = 6,
+    version = 7,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
 
     abstract fun clientDao(): ClientDao
+    abstract fun licenseDao(): LicenseDao
     abstract fun subscriptionDao(): SubscriptionDao
     abstract fun deviceDao(): DeviceDao
     abstract fun userDao(): UserDao
@@ -113,11 +115,35 @@ abstract class AppDatabase : RoomDatabase() {
             db.clientDao().insertClient(
                 ClientEntity(
                     clientId = clientId,
+                    clientCode = "CL-88219",
                     companyName = "মেসার্স আল-মদীনা ফার্মেসী",
+                    businessName = "মেসার্স আল-মদীনা ফার্মেসী",
                     ownerName = "মোহাম্মদ রফিকুল ইসলাম",
                     phone = "01711-987654",
-                    licenseKey = "GNS-PRO-2026-BD88219",
-                    status = "Active"
+                    mobile = "01711-987654",
+                    email = "almadina@genuspos.bd",
+                    address = "মিরপুর-১০, ঢাকা-১২১৬",
+                    pharmacyLicenseNumber = "DGDA-DHK-2025-08129",
+                    licenseKey = "GENUS-BD-7K4P-X92M-8QTR",
+                    status = "ACTIVE"
+                )
+            )
+
+            // Seed License
+            val licenseId = "LIC-BD-88219"
+            db.licenseDao().insertLicense(
+                LicenseEntity(
+                    licenseId = licenseId,
+                    clientId = clientId,
+                    licenseKey = "GENUS-BD-7K4P-X92M-8QTR",
+                    plan = "12 Months",
+                    status = "ACTIVE",
+                    maxWindowsDevices = 5,
+                    maxAndroidDevices = 1,
+                    subscriptionStart = System.currentTimeMillis() - 30L * 86400000L,
+                    subscriptionEnd = System.currentTimeMillis() + 335L * 86400000L,
+                    offlineGraceDays = 7,
+                    lastSuccessfulValidation = System.currentTimeMillis()
                 )
             )
 
