@@ -125,7 +125,7 @@ fun NavigationDrawerContent(
                 }
             }
 
-            Divider(modifier = Modifier.padding(horizontal = 16.dp))
+            HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
 
             Box(
                 modifier = Modifier

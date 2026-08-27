@@ -182,7 +182,7 @@ fun HeaderBar(
                                 onClick = {},
                                 enabled = false
                             )
-                            Divider()
+                            HorizontalDivider()
                             DropdownMenuItem(
                                 text = { Text("👨‍💼 ফার্মেসী মালিক (Owner/Admin)") },
                                 onClick = {

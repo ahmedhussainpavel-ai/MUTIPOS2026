@@ -61,7 +61,6 @@ class GenusPosRepository(
     suspend fun deleteDevice(deviceId: String) = deviceDao.deleteDevice(deviceId)
     
     fun getAuditLogs(clientId: String): Flow<List<AuditLogEntity>> = auditLogDao.getLogsForClient(clientId)
-    fun getAllAuditLogs(): Flow<List<AuditLogEntity>> = auditLogDao.getAllLogs()
     suspend fun insertAuditLog(log: AuditLogEntity) = auditLogDao.insertLog(log)
 
     // Master Data
@@ -380,13 +379,21 @@ class GenusPosRepository(
         return userDao.getUserByUsername(username)
     }
 
-    suspend fun insertAuditLog(clientId: String, userId: String, action: String, details: String) {
+    fun getAllAuditLogs(): Flow<List<AuditLogEntity>> = auditLogDao.getAllLogs()
+
+    fun getAuditLogsForClient(clientId: String): Flow<List<AuditLogEntity>> = auditLogDao.getLogsForClient(clientId)
+
+    suspend fun getAllAuditLogsDirect(): List<AuditLogEntity> = auditLogDao.getAllLogsDirect()
+
+    suspend fun insertAuditLog(clientId: String, userId: String, action: String, details: String, performedBy: String = "", metadata: String = "") {
         auditLogDao.insertLog(
             AuditLogEntity(
                 clientId = clientId,
                 userId = userId,
                 action = action,
-                details = details
+                details = details,
+                performedBy = performedBy,
+                metadata = metadata
             )
         )
     }
@@ -1179,6 +1186,17 @@ class GenusPosRepository(
                 cashierName = cashierName,
                 balanceAfter = newCash,
                 timestamp = System.currentTimeMillis()
+            )
+        )
+
+        auditLogDao.insertLog(
+            AuditLogEntity(
+                clientId = "GP-CLIENT-88219",
+                userId = cashierId,
+                action = if (isCashIn) "CASH_IN" else "CASH_OUT",
+                details = "Manual ${if (isCashIn) "Cash In" else "Cash Out"} of ৳$amount ($category): $description. Balance: ৳$newCash",
+                performedBy = cashierName,
+                metadata = "ref=$referenceNo, method=$paymentMethod"
             )
         )
 

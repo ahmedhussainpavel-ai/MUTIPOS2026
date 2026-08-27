@@ -8,26 +8,26 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.entity.AuditLogEntity
+import com.example.ui.components.*
 import com.example.ui.theme.*
 import com.example.ui.viewmodel.DashboardMetrics
 import com.example.ui.viewmodel.Language
 
-data class QuickActionItem(
+data class DashboardQuickAction(
     val titleBn: String,
     val titleEn: String,
-    val iconStr: String,
-    val containerColor: Color
+    val icon: String,
+    val tabName: String
 )
 
 @Composable
@@ -40,10 +40,14 @@ fun DashboardScreen(
     val isBn = currentLanguage == Language.BENGALI
 
     val quickActions = listOf(
-        QuickActionItem("স্টক চেক", "Stock Check", "📦", Color(0xFFE1E3E1)),
-        QuickActionItem("বাকি আদায়", "Collect Due", "💳", Color(0xFFE1E3E1)),
-        QuickActionItem("নতুন ওষুধ", "New Medicine", "💊", Color(0xFFE1E3E1)),
-        QuickActionItem("নতুন কাস্টমার", "New Customer", "👤", Color(0xFFE1E3E1))
+        DashboardQuickAction("নতুন বিক্রি", "New Sale", "⚡", "SALES"),
+        DashboardQuickAction("নতুন ক্রয়", "New Purchase", "🛍️", "PURCHASE"),
+        DashboardQuickAction("ওষুধ যুক্তকরণ", "Add Medicine", "💊", "MEDICINES"),
+        DashboardQuickAction("স্টক সমন্বয়", "Stock Adjustment", "📦", "STOCK"),
+        DashboardQuickAction("বাকি আদায়", "Collect Due", "💳", "DUE_LEDGER"),
+        DashboardQuickAction("বিক্রি ফেরত", "Sales Return", "🔄", "RETURN"),
+        DashboardQuickAction("ক্রয় ফেরত", "Purchase Return", "↩️", "PURCHASE_RETURN"),
+        DashboardQuickAction("খরচ এন্ট্রি", "Add Expense", "💰", "EXPENSES")
     )
 
     LazyColumn(
@@ -53,7 +57,7 @@ fun DashboardScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // Hero Total Sales Header Banner
+        // Hero Pharmacy Banner & Today's Sales
         item {
             Card(
                 colors = CardDefaults.cardColors(containerColor = CleanTealPrimary),
@@ -73,30 +77,32 @@ fun DashboardScreen(
                     ) {
                         Column {
                             Text(
-                                text = "GENUS POS",
+                                text = "GENUS PHARMACY POS",
                                 color = Color.White.copy(alpha = 0.8f),
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 letterSpacing = 1.sp
                             )
                             Text(
-                                text = if (isBn) "আজকের মোট বিক্রি" else "Today's Total Sales",
+                                text = if (isBn) "আজকের কাউন্টার বিক্রি" else "Today's Counter Sales",
                                 color = Color.White,
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Medium
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.SemiBold
                             )
                         }
-                        Box(
-                            modifier = Modifier
-                                .size(36.dp)
-                                .background(Color.White.copy(alpha = 0.2f), CircleShape),
-                            contentAlignment = Alignment.Center
+                        Surface(
+                            color = Color.White.copy(alpha = 0.2f),
+                            shape = CircleShape
                         ) {
-                            Text(text = "👤", fontSize = 16.sp)
+                            Text(
+                                text = "🏥",
+                                fontSize = 18.sp,
+                                modifier = Modifier.padding(8.dp)
+                            )
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(14.dp))
 
                     Surface(
                         color = Color.White.copy(alpha = 0.12f),
@@ -107,190 +113,111 @@ fun DashboardScreen(
                             Text(
                                 text = if (isBn) metrics.todaySalesBn else metrics.todaySalesEn,
                                 color = Color.White,
-                                fontSize = 32.sp,
-                                fontWeight = FontWeight.Bold
+                                fontSize = 34.sp,
+                                fontWeight = FontWeight.ExtraBold
                             )
-                            Text(
-                                text = if (isBn) "মোট ক্রয়: ${metrics.todayPurchaseBn}" else "Total Purchase: ${metrics.todayPurchaseEn}",
-                                color = Color.White.copy(alpha = 0.85f),
-                                fontSize = 12.sp
-                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = if (isBn) "মোট ক্রয়: ${metrics.todayPurchaseBn}" else "Today's Purchase: ${metrics.todayPurchaseEn}",
+                                    color = Color.White.copy(alpha = 0.85f),
+                                    fontSize = 12.sp
+                                )
+                                Text(
+                                    text = if (isBn) "আজকের প্রফিট: ${metrics.todayProfitBn}" else "Profit: ${metrics.todayProfitEn}",
+                                    color = Color(0xFFA7F3D0),
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
                         }
                     }
                 }
             }
         }
 
-        // Primary Action: Start New Sale
+        // Primary Hero Action Button
         item {
-            Button(
-                onClick = { onQuickAction(if (isBn) "নতুন বিক্রি" else "New Sale") },
-                colors = ButtonDefaults.buttonColors(containerColor = CleanTealPrimary),
-                shape = RoundedCornerShape(24.dp),
-                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
-                elevation = ButtonDefaults.buttonElevation(defaultElevation = 3.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(64.dp)
-            ) {
+            GenusButton(
+                text = if (isBn) "⚡ দ্রততম পজ কাউন্টার (Fast POS)" else "⚡ Launch Fast POS Counter",
+                onClick = { onQuickAction("SALES") },
+                type = GenusButtonType.PRIMARY,
+                fullWidth = true,
+                height = 56.dp
+            )
+        }
+
+        // Top Metrics Grid
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Surface(
-                            color = Color.White.copy(alpha = 0.2f),
-                            shape = RoundedCornerShape(12.dp)
-                        ) {
-                            Text(
-                                text = "🛒",
-                                fontSize = 18.sp,
-                                modifier = Modifier.padding(6.dp)
-                            )
-                        }
-                        Text(
-                            text = if (isBn) "নতুন বিক্রি শুরু করুন" else "Start New Sale",
-                            fontSize = 17.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White
-                        )
-                    }
-                    Text(
-                        text = "→",
-                        fontSize = 22.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White
+                    GenusMetricCard(
+                        title = if (isBn) "আজকের লাভ" else "Today's Profit",
+                        value = if (isBn) metrics.todayProfitBn else metrics.todayProfitEn,
+                        icon = "📈",
+                        badgeText = "+12.5%",
+                        badgeColor = CleanSuccessContainer,
+                        badgeTextColor = CleanSuccessText,
+                        accentColor = CleanSuccess,
+                        modifier = Modifier.weight(1f),
+                        onClick = { onQuickAction("REPORTS") }
+                    )
+                    GenusMetricCard(
+                        title = if (isBn) "কম স্টক ওষুধ" else "Low Stock Items",
+                        value = if (isBn) metrics.lowStockCountBn else metrics.lowStockCountEn,
+                        icon = "⚠️",
+                        badgeText = "অ্যাকশন প্রয়োজন",
+                        badgeColor = CleanWarningContainer,
+                        badgeTextColor = CleanWarningText,
+                        accentColor = CleanWarning,
+                        modifier = Modifier.weight(1f),
+                        onClick = { onQuickAction("STOCK") }
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    GenusMetricCard(
+                        title = if (isBn) "কাস্টমার বাকি" else "Customer Due",
+                        value = if (isBn) metrics.customerDueBn else metrics.customerDueEn,
+                        icon = "💳",
+                        badgeText = "বাকি আদায়",
+                        badgeColor = CleanBlueContainer,
+                        badgeTextColor = CleanBlueText,
+                        accentColor = CleanBlueText,
+                        modifier = Modifier.weight(1f),
+                        onClick = { onQuickAction("DUE_LEDGER") }
+                    )
+                    GenusMetricCard(
+                        title = if (isBn) "কোম্পানির বাকি" else "Supplier Due",
+                        value = if (isBn) metrics.supplierDueBn else metrics.supplierDueEn,
+                        icon = "🏢",
+                        badgeText = "সাপ্লায়ার",
+                        badgeColor = CleanTealContainer,
+                        badgeTextColor = CleanTealPrimary,
+                        accentColor = CleanTealPrimary,
+                        modifier = Modifier.weight(1f),
+                        onClick = { onQuickAction("SUPPLIER_LEDGER") }
                     )
                 }
             }
         }
 
-        // Grid Metric Cards (Today's Profit & Low Stock)
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                // Today's Profit Card
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = CleanSurface),
-                    border = BorderStroke(1.dp, CleanOutline),
-                    shape = RoundedCornerShape(24.dp),
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(115.dp)
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(14.dp),
-                        verticalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(32.dp)
-                                .background(CleanBlueContainer, RoundedCornerShape(10.dp)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = "৳",
-                                color = CleanBlueText,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 14.sp
-                            )
-                        }
-                        Column {
-                            Text(
-                                text = if (isBn) "আজকের লাভ" else "TODAY'S PROFIT",
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color.Gray
-                            )
-                            Text(
-                                text = if (isBn) metrics.todayProfitBn else metrics.todayProfitEn,
-                                fontSize = 18.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = CleanTealPrimary
-                            )
-                        }
-                    }
-                }
-
-                // Low Stock Card
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = CleanSurface),
-                    border = BorderStroke(1.dp, CleanOutline),
-                    shape = RoundedCornerShape(24.dp),
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(115.dp)
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(14.dp),
-                        verticalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(32.dp)
-                                .background(CleanWarningContainer, RoundedCornerShape(10.dp)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(text = "⚠️", fontSize = 14.sp)
-                        }
-                        Column {
-                            Text(
-                                text = if (isBn) "কম স্টক" else "LOW STOCK",
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color.Gray
-                            )
-                            Text(
-                                text = if (isBn) metrics.lowStockCountBn else metrics.lowStockCountEn,
-                                fontSize = 18.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = CleanWarning
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
-        // Secondary Metric Summary Row (Customer Due & Supplier Due)
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                MetricCardClean(
-                    title = if (isBn) "কাস্টমারের বাকি" else "Customer Due",
-                    value = if (isBn) metrics.customerDueBn else metrics.customerDueEn,
-                    icon = "💳",
-                    textColor = Color(0xFFBA1A1A),
-                    modifier = Modifier.weight(1f)
-                )
-                MetricCardClean(
-                    title = if (isBn) "কোম্পানির বাকি" else "Supplier Due",
-                    value = if (isBn) metrics.supplierDueBn else metrics.supplierDueEn,
-                    icon = "🏢",
-                    textColor = Color(0xFF1D4ED8),
-                    modifier = Modifier.weight(1f)
-                )
-            }
-        }
-
         // Expiring Soon Alert Banner
         item {
-            Card(
-                colors = CardDefaults.cardColors(containerColor = CleanOrangeContainer),
+            Surface(
+                onClick = { onQuickAction("MEDICINES") },
+                color = CleanOrangeContainer,
+                shape = RoundedCornerShape(16.dp),
                 border = BorderStroke(1.dp, CleanOrangeBorder),
-                shape = RoundedCornerShape(20.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
@@ -300,144 +227,126 @@ fun DashboardScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Text(text = "⏳", fontSize = 24.sp)
-                    Column {
+                    Text(text = "⏳", fontSize = 26.sp)
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = if (isBn) "মেয়াদোত্তীর্ণ হতে যাচ্ছে (${metrics.expiringCountBn})" else "Expiring Soon (${metrics.expiringCountEn})",
+                            text = if (isBn) "মেয়াদোত্তীর্ণ হতে যাওয়া ওষুধ (${metrics.expiringCountBn})" else "Expiring Soon (${metrics.expiringCountEn})",
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
                             color = CleanOrangeText
                         )
                         Text(
-                            text = if (isBn) "ওষুধের মেয়াদ আগামী ৭ দিনের মধ্যে শেষ হবে।" else "Items expiring within 7 days.",
-                            fontSize = 12.sp,
+                            text = if (isBn) "FEFO অনুযায়ী দ্রুত বিক্রি বা রিটার্ন নিশ্চিত করুন।" else "Items expiring soon. Take action under Medicine Master.",
+                            fontSize = 11.sp,
                             color = CleanOrangeText.copy(alpha = 0.9f)
                         )
                     }
+                    Text(text = "→", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = CleanOrangeText)
                 }
             }
         }
 
-        // Quick Action Grid Buttons
+        // Quick Actions Section Title
         item {
-            Text(
-                text = if (isBn) "অন্যান্য কাজ" else "Other Actions",
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Bold,
-                color = CleanTextDark
+            GenusSectionHeader(
+                title = if (isBn) "কুইক এক্সেস মেনু" else "Quick Actions",
+                subtitle = if (isBn) "সচরাচর ব্যবহৃত মূল কাজসমূহ" else "Fast shortcuts to pharmacy tasks"
             )
         }
 
+        // 8 Quick Action Items Grid (2 rows x 4 items)
         item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                quickActions.forEach { action ->
-                    Surface(
-                        onClick = { onQuickAction(if (isBn) action.titleBn else action.titleEn) },
-                        color = CleanOutline,
-                        shape = RoundedCornerShape(20.dp),
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(76.dp)
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                quickActions.chunked(4).forEach { rowActions ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center,
-                            modifier = Modifier.padding(6.dp)
-                        ) {
-                            Text(text = action.iconStr, fontSize = 20.sp)
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = if (isBn) action.titleBn else action.titleEn,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = CleanTextDark
-                            )
+                        rowActions.forEach { action ->
+                            Surface(
+                                onClick = { onQuickAction(action.tabName) },
+                                color = CleanSurface,
+                                shape = RoundedCornerShape(16.dp),
+                                border = BorderStroke(1.dp, CleanOutline),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(84.dp)
+                            ) {
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center,
+                                    modifier = Modifier.padding(6.dp)
+                                ) {
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier
+                                            .size(36.dp)
+                                            .clip(CircleShape)
+                                            .background(CleanTealContainer)
+                                    ) {
+                                        Text(text = action.icon, fontSize = 18.sp)
+                                    }
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    Text(
+                                        text = if (isBn) action.titleBn else action.titleEn,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = CleanTextDark,
+                                        maxLines = 1,
+                                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
                         }
                     }
                 }
             }
         }
 
-        // Recent System Logs Feed
+        // Recent Activity / Audit Log
         item {
-            Spacer(modifier = Modifier.height(4.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = if (isBn) "সাম্প্রতিক সিঙ্ক ও অ্যাক্টিভিটি লগ" else "Recent System Logs",
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = CleanTextDark
-                )
-                Text(
-                    text = "Room SQLite",
-                    fontSize = 11.sp,
-                    color = CleanTealPrimary,
-                    fontWeight = FontWeight.SemiBold
-                )
-            }
+            GenusSectionHeader(
+                title = if (isBn) "সাম্প্রতিক সিঙ্ক ও ট্রানজেকশন লগ" else "Recent System Activity",
+                subtitle = "Room SQLite Storage"
+            )
         }
 
         if (auditLogs.isEmpty()) {
             item {
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = CleanSurface),
-                    border = BorderStroke(1.dp, CleanOutline),
-                    shape = RoundedCornerShape(16.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
+                GenusCard {
                     Text(
-                        text = if (isBn) "কোনো সাম্প্রতিক লগ নেই" else "No recent audit logs",
-                        modifier = Modifier.padding(16.dp),
-                        color = Color.Gray,
+                        text = if (isBn) "কোনো সাম্প্রতিক লগ রেকর্ড নেই" else "No recent audit log records",
+                        color = CleanTextSecondary,
                         fontSize = 12.sp
                     )
                 }
             }
         } else {
             items(auditLogs.take(5)) { log ->
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = CleanSurface),
-                    border = BorderStroke(1.dp, CleanOutline),
-                    shape = RoundedCornerShape(16.dp),
-                    modifier = Modifier.fillMaxWidth()
+                GenusCard(
+                    backgroundColor = CleanSurface,
+                    borderColor = CleanOutline
                 ) {
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(12.dp),
+                        modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Surface(
-                            color = CleanTealContainer,
-                            shape = RoundedCornerShape(8.dp)
-                        ) {
-                            Text(
-                                text = "LOG",
-                                color = CleanTealDark,
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp)
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(10.dp))
+                        GenusStatusBadge(
+                            text = "LOG",
+                            type = StatusBadgeType.INFO
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = log.action,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 12.sp,
+                                fontSize = 13.sp,
                                 color = CleanTextDark
                             )
                             Text(
                                 text = log.details,
                                 fontSize = 11.sp,
-                                color = Color.Gray
+                                color = CleanTextSecondary
                             )
                         }
                     }
@@ -446,45 +355,3 @@ fun DashboardScreen(
         }
     }
 }
-
-@Composable
-fun MetricCardClean(
-    title: String,
-    value: String,
-    icon: String,
-    textColor: Color,
-    modifier: Modifier = Modifier
-) {
-    Card(
-        colors = CardDefaults.cardColors(containerColor = CleanSurface),
-        border = BorderStroke(1.dp, CleanOutline),
-        shape = RoundedCornerShape(20.dp),
-        modifier = modifier
-    ) {
-        Column(
-            modifier = Modifier.padding(14.dp)
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(
-                    text = title,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = Color.Gray
-                )
-                Text(text = icon, fontSize = 14.sp)
-            }
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = value,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Bold,
-                color = textColor
-            )
-        }
-    }
-}
-

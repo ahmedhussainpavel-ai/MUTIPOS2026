@@ -25,6 +25,7 @@ import com.example.ui.screens.customer.*
 import com.example.ui.screens.finance.*
 import com.example.ui.screens.hardware.*
 import com.example.ui.screens.release.*
+import com.example.ui.screens.audit.*
 import com.example.ui.theme.*
 import com.example.ui.viewmodel.GenusPosViewModel
 import com.example.ui.viewmodel.Language
@@ -196,6 +197,9 @@ fun GenusPosApp(viewModel: GenusPosViewModel) {
                     NavigationTab.REPORTS -> {
                         ReportsScreen(viewModel = viewModel)
                     }
+                    NavigationTab.AUDIT_LOGS -> {
+                        AuditLogViewerScreen(viewModel = viewModel)
+                    }
                     NavigationTab.PRINTER_SETTINGS -> {
                         PrinterSettingsScreen(viewModel = viewModel)
                     }
@@ -209,7 +213,7 @@ fun GenusPosApp(viewModel: GenusPosViewModel) {
                         MonorepoArchitectureScreen(currentLanguage = currentLanguage)
                     }
                     NavigationTab.WEB_ADMIN -> {
-                        CloudAdminScreen(currentLanguage = currentLanguage)
+                        CloudAdminScreen(currentLanguage = currentLanguage, viewModel = viewModel)
                     }
                     else -> {
                         PlaceholderModuleScreen(
@@ -235,10 +239,10 @@ fun CleanBottomNavBar(
     val isBn = currentLanguage == Language.BENGALI
 
     val navItems = listOf(
+        Triple(NavigationTab.DASHBOARD, if (isBn) "হোম" else "Home", "🏠"),
         Triple(NavigationTab.SALES, if (isBn) "বিক্রি" else "Fast POS", "⚡"),
-        Triple(NavigationTab.PURCHASE, if (isBn) "ক্রয়" else "Purchase", "🛍️"),
-        Triple(NavigationTab.SUPPLIERS, if (isBn) "সাপ্লায়ার" else "Supplier", "🏢"),
         Triple(NavigationTab.MEDICINES, if (isBn) "ওষুধ" else "Medicine", "💊"),
+        Triple(NavigationTab.PURCHASE, if (isBn) "ক্রয়" else "Purchase", "🛍️"),
         Triple(NavigationTab.SETTINGS, if (isBn) "সেটিংস" else "Settings", "⚙️")
     )
 

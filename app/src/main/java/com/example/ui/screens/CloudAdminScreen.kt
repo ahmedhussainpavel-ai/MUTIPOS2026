@@ -1,6 +1,8 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -15,9 +17,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.data.entity.AuditLogEntity
 import com.example.data.license.*
+import com.example.ui.screens.audit.ReadOnlyAuditLogCard
+import com.example.ui.screens.audit.AuditLogDetailModal
+import com.example.ui.screens.audit.ImmutabilityAssuranceBanner
 import com.example.ui.theme.EmeraldDark
 import com.example.ui.theme.EmeraldPrimary
+import com.example.ui.viewmodel.GenusPosViewModel
 import com.example.ui.viewmodel.Language
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -25,7 +32,7 @@ import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun CloudAdminScreen(currentLanguage: Language) {
+fun CloudAdminScreen(currentLanguage: Language, viewModel: GenusPosViewModel? = null) {
     val isBn = currentLanguage == Language.BENGALI
     var selectedTab by remember { mutableStateOf(0) }
 
@@ -141,6 +148,7 @@ fun CloudAdminScreen(currentLanguage: Language) {
             3 -> AuditLogsTab(
                 isBn = isBn,
                 logs = auditLogsList,
+                viewModel = viewModel,
                 onRefresh = { refreshData() }
             )
         }
@@ -582,8 +590,29 @@ fun LicensesAndDevicesTab(
 }
 
 @Composable
-fun AuditLogsTab(isBn: Boolean, logs: List<CloudAuditLogRecord>, onRefresh: () -> Unit) {
+fun AuditLogsTab(
+    isBn: Boolean,
+    logs: List<CloudAuditLogRecord>,
+    viewModel: GenusPosViewModel? = null,
+    onRefresh: () -> Unit
+) {
     val df = remember { SimpleDateFormat("dd/MM/yyyy HH:mm:ss", Locale.getDefault()) }
+    var selectedLogMode by remember { mutableStateOf(0) } // 0 = Room DB Financial/Inventory, 1 = Cloud Server
+    var selectedDetailLog by remember { mutableStateOf<AuditLogEntity?>(null) }
+    var auditSearchQuery by remember { mutableStateOf("") }
+
+    val auditUiState = viewModel?.auditLogUiState?.collectAsState()?.value
+    val dbLogs = auditUiState?.filteredLogs ?: emptyList()
+
+    val filteredCloudLogs = remember(logs, auditSearchQuery) {
+        if (auditSearchQuery.isBlank()) logs
+        else logs.filter {
+            it.action.contains(auditSearchQuery, ignoreCase = true) ||
+            it.actor.contains(auditSearchQuery, ignoreCase = true) ||
+            it.clientId.contains(auditSearchQuery, ignoreCase = true) ||
+            it.metadata.contains(auditSearchQuery, ignoreCase = true)
+        }
+    }
 
     LazyColumn(
         modifier = Modifier
@@ -592,43 +621,163 @@ fun AuditLogsTab(isBn: Boolean, logs: List<CloudAuditLogRecord>, onRefresh: () -
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         item {
-            Text(
-                text = if (isBn) "সিস্টেম সিকিউরিটি ও লাইসেন্স অডিট লগস" else "System Security & License Audit Logs",
-                fontWeight = FontWeight.Bold,
-                fontSize = 16.sp
+            ImmutabilityAssuranceBanner(isBn = isBn)
+        }
+
+        item {
+            TabRow(
+                selectedTabIndex = selectedLogMode,
+                containerColor = MaterialTheme.colorScheme.surface,
+                contentColor = EmeraldPrimary
+            ) {
+                Tab(
+                    selected = selectedLogMode == 0,
+                    onClick = { selectedLogMode = 0 },
+                    text = {
+                        Text(
+                            text = if (isBn) "আর্থিক ও স্টক অডিট ট্রেইল (Local Room DB: ${dbLogs.size})" else "Financial & Inventory Audit (${dbLogs.size})",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.sp
+                        )
+                    }
+                )
+                Tab(
+                    selected = selectedLogMode == 1,
+                    onClick = { selectedLogMode = 1 },
+                    text = {
+                        Text(
+                            text = if (isBn) "ক্লাউড লাইসেন্স ও সিকিউরিটি লগ (${filteredCloudLogs.size})" else "Cloud Server Security (${filteredCloudLogs.size})",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.sp
+                        )
+                    }
+                )
+            }
+        }
+
+        item {
+            OutlinedTextField(
+                value = auditSearchQuery,
+                onValueChange = {
+                    auditSearchQuery = it
+                    viewModel?.setAuditSearchQuery(it)
+                },
+                placeholder = {
+                    Text(
+                        text = if (isBn) "লগ বা ট্রানজ্যাকশন সার্চ করুন..." else "Search logs & transactions...",
+                        fontSize = 12.sp,
+                        color = Color.Gray
+                    )
+                },
+                leadingIcon = {
+                    Icon(Icons.Default.Search, contentDescription = "Search", tint = EmeraldPrimary)
+                },
+                trailingIcon = {
+                    if (auditSearchQuery.isNotBlank()) {
+                        IconButton(onClick = {
+                            auditSearchQuery = ""
+                            viewModel?.setAuditSearchQuery("")
+                        }) {
+                            Icon(Icons.Default.Clear, contentDescription = "Clear", tint = Color.Gray)
+                        }
+                    }
+                },
+                singleLine = true,
+                shape = RoundedCornerShape(8.dp),
+                modifier = Modifier.fillMaxWidth()
             )
         }
 
-        items(logs) { log ->
-            Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                shape = RoundedCornerShape(8.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(modifier = Modifier.padding(12.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
+        if (selectedLogMode == 0) {
+            // Room DB Financial & Inventory Logs
+            if (dbLogs.isEmpty()) {
+                item {
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text(
-                            text = log.action,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 13.sp,
-                            color = if (log.action.startsWith("FAILED")) Color.Red else EmeraldDark
-                        )
-                        Text(text = df.format(Date(log.timestamp)), fontSize = 11.sp, color = Color.Gray)
+                        Box(modifier = Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+                            Text(
+                                text = if (isBn) "কোনো অডিট রেকর্ড পাওয়া যায়নি।" else "No audit records found.",
+                                color = Color.Gray,
+                                fontSize = 13.sp
+                            )
+                        }
                     }
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = "Actor: ${log.actor} | Client: ${log.clientId} | License: ${log.licenseId}",
-                        fontSize = 11.sp,
-                        color = Color.DarkGray
+                }
+            } else {
+                items(dbLogs, key = { it.id }) { log ->
+                    ReadOnlyAuditLogCard(
+                        log = log,
+                        isBn = isBn,
+                        dateFormat = df,
+                        onInspect = { selectedDetailLog = log }
                     )
-                    if (log.metadata.isNotBlank()) {
-                        Text(text = "Details: ${log.metadata}", fontSize = 11.sp, color = Color.Gray)
+                }
+            }
+        } else {
+            // Cloud Server Logs
+            if (filteredCloudLogs.isEmpty()) {
+                item {
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Box(modifier = Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+                            Text(
+                                text = if (isBn) "কোনো ক্লাউড রেকর্ড নেই।" else "No cloud records found.",
+                                color = Color.Gray,
+                                fontSize = 13.sp
+                            )
+                        }
+                    }
+                }
+            } else {
+                items(filteredCloudLogs) { log ->
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        shape = RoundedCornerShape(8.dp),
+                        border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(12.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = log.action,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 13.sp,
+                                    color = if (log.action.startsWith("FAILED")) Color.Red else EmeraldDark
+                                )
+                                Text(text = df.format(Date(log.timestamp)), fontSize = 11.sp, color = Color.Gray)
+                            }
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = "Actor: ${log.actor} | Client: ${log.clientId} | License: ${log.licenseId}",
+                                fontSize = 11.sp,
+                                color = Color.DarkGray
+                            )
+                            if (log.metadata.isNotBlank()) {
+                                Text(text = "Details: ${log.metadata}", fontSize = 11.sp, color = Color.Gray)
+                            }
+                        }
                     }
                 }
             }
         }
+    }
+
+    selectedDetailLog?.let { log ->
+        AuditLogDetailModal(
+            log = log,
+            isBn = isBn,
+            dateFormat = df,
+            onDismiss = { selectedDetailLog = null }
+        )
     }
 }

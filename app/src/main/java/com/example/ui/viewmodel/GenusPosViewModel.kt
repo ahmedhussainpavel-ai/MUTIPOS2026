@@ -29,6 +29,7 @@ enum class NavigationTab(val titleBn: String, val titleEn: String, val icon: Str
     EXPENSES("খরচ ব্যবস্থাপনা", "Expenses", "💰"),
     CASH_BOOK("ক্যাশ বুক", "Cash Book", "📖"),
     REPORTS("আর্থিক রিপোর্ট", "Reports & Analytics", "📊"),
+    AUDIT_LOGS("অডিট লগ (সুরক্ষিত)", "Audit Logs (Immutable)", "🛡️"),
     PRINTER_SETTINGS("প্রিন্টার সেটিংস", "Printer Settings", "🖨️"),
     HARDWARE_TEST("হার্ডওয়্যার ডায়াগনস্টিকস", "Hardware Test", "🛠️"),
     SYSTEM_MAINTENANCE("সিস্টেম মেইনটেন্যান্স", "Release & Maintenance", "🛡️"),
@@ -420,6 +421,10 @@ class GenusPosViewModel(application: Application) : AndroidViewModel(application
     private val _reportsUiState = MutableStateFlow(ReportsUiState())
     val reportsUiState: StateFlow<ReportsUiState> = _reportsUiState.asStateFlow()
 
+    // Step 7: Read-Only Immutable Audit Log State
+    private val _auditLogUiState = MutableStateFlow(AuditLogUiState())
+    val auditLogUiState: StateFlow<AuditLogUiState> = _auditLogUiState.asStateFlow()
+
     init {
         // Collect Step 5 Customers
         viewModelScope.launch {
@@ -606,6 +611,40 @@ class GenusPosViewModel(application: Application) : AndroidViewModel(application
                         currentBalance = currentBal,
                         totalCashIn = totalIn,
                         totalCashOut = totalOut
+                    )
+                }
+            }
+        }
+
+        // Collect Immutable Audit Logs from Room Database
+        viewModelScope.launch {
+            repository.getAllAuditLogs().collect { logs ->
+                val financialActions = setOf(
+                    "SALE_COMPLETED", "SALES_RETURN", "PURCHASE_CONFIRMED", "PURCHASE_RETURN_CONFIRMED",
+                    "PURCHASE_CANCELLED", "CUSTOMER_PAYMENT", "CUSTOMER_ADVANCE", "SUPPLIER_PAYMENT",
+                    "EXPENSE_ADDED", "CASH_IN", "CASH_OUT"
+                )
+                val inventoryActions = setOf(
+                    "STOCK_ADJUSTMENT", "MEDICINE_STATUS_CHANGE", "BATCH_CREATED", "MEDICINE_CREATED",
+                    "EXCEL_IMPORT", "CORRECTION"
+                )
+                val securityActions = setOf(
+                    "DEVICE_ACTIVATION", "DEVICE_ACTIVATED", "DEVICE_DEACTIVATION", "DEVICE_DEACTIVATED",
+                    "LICENSE_ACTIVATED", "LICENSE_SUSPENDED", "LOGIN", "BACKUP_CREATED", "OFFLINE_CACHE_UPDATED"
+                )
+
+                val financialCount = logs.count { it.action in financialActions }
+                val inventoryCount = logs.count { it.action in inventoryActions }
+                val securityCount = logs.count { it.action in securityActions }
+
+                _auditLogUiState.update { state ->
+                    val filtered = filterAuditLogs(logs, state.searchQuery, state.categoryFilter, state.dateFilter)
+                    state.copy(
+                        logs = logs,
+                        filteredLogs = filtered,
+                        totalFinancialCount = financialCount,
+                        totalInventoryCount = inventoryCount,
+                        totalSecurityCount = securityCount
                     )
                 }
             }
@@ -2936,7 +2975,163 @@ class GenusPosViewModel(application: Application) : AndroidViewModel(application
     private fun formatCurrencyEn(amount: Double): String {
         return String.format(java.util.Locale.ENGLISH, "%.2f", amount)
     }
+
+    // ==========================================
+    // STEP 7: IMMUTABLE AUDIT LOG VIEWER ACTIONS
+    // ==========================================
+
+    fun setAuditSearchQuery(query: String) {
+        _auditLogUiState.update { state ->
+            val filtered = filterAuditLogs(state.logs, query, state.categoryFilter, state.dateFilter)
+            state.copy(searchQuery = query, filteredLogs = filtered)
+        }
+    }
+
+    fun setAuditCategoryFilter(filter: AuditCategoryFilter) {
+        _auditLogUiState.update { state ->
+            val filtered = filterAuditLogs(state.logs, state.searchQuery, filter, state.dateFilter)
+            state.copy(categoryFilter = filter, filteredLogs = filtered)
+        }
+    }
+
+    fun setAuditDateFilter(filter: AuditDateFilter) {
+        _auditLogUiState.update { state ->
+            val filtered = filterAuditLogs(state.logs, state.searchQuery, state.categoryFilter, filter)
+            state.copy(dateFilter = filter, filteredLogs = filtered)
+        }
+    }
+
+    fun refreshAuditLogs() {
+        viewModelScope.launch {
+            val logs = repository.getAllAuditLogsDirect()
+            val financialActions = setOf(
+                "SALE_COMPLETED", "SALES_RETURN", "PURCHASE_CONFIRMED", "PURCHASE_RETURN_CONFIRMED",
+                "PURCHASE_CANCELLED", "CUSTOMER_PAYMENT", "CUSTOMER_ADVANCE", "SUPPLIER_PAYMENT",
+                "EXPENSE_ADDED", "CASH_IN", "CASH_OUT"
+            )
+            val inventoryActions = setOf(
+                "STOCK_ADJUSTMENT", "MEDICINE_STATUS_CHANGE", "BATCH_CREATED", "MEDICINE_CREATED",
+                "EXCEL_IMPORT", "CORRECTION"
+            )
+            val securityActions = setOf(
+                "DEVICE_ACTIVATION", "DEVICE_ACTIVATED", "DEVICE_DEACTIVATION", "DEVICE_DEACTIVATED",
+                "LICENSE_ACTIVATED", "LICENSE_SUSPENDED", "LOGIN", "BACKUP_CREATED", "OFFLINE_CACHE_UPDATED"
+            )
+
+            val financialCount = logs.count { it.action in financialActions }
+            val inventoryCount = logs.count { it.action in inventoryActions }
+            val securityCount = logs.count { it.action in securityActions }
+
+            _auditLogUiState.update { state ->
+                val filtered = filterAuditLogs(logs, state.searchQuery, state.categoryFilter, state.dateFilter)
+                state.copy(
+                    logs = logs,
+                    filteredLogs = filtered,
+                    totalFinancialCount = financialCount,
+                    totalInventoryCount = inventoryCount,
+                    totalSecurityCount = securityCount
+                )
+            }
+        }
+    }
+
+    private fun filterAuditLogs(
+        logs: List<AuditLogEntity>,
+        query: String,
+        category: AuditCategoryFilter,
+        dateFilter: AuditDateFilter
+    ): List<AuditLogEntity> {
+        val cal = java.util.Calendar.getInstance()
+        cal.set(java.util.Calendar.HOUR_OF_DAY, 0)
+        cal.set(java.util.Calendar.MINUTE, 0)
+        cal.set(java.util.Calendar.SECOND, 0)
+        cal.set(java.util.Calendar.MILLISECOND, 0)
+        val todayStart = cal.timeInMillis
+
+        val financialActions = setOf(
+            "SALE_COMPLETED", "SALES_RETURN", "PURCHASE_CONFIRMED", "PURCHASE_RETURN_CONFIRMED",
+            "PURCHASE_CANCELLED", "CUSTOMER_PAYMENT", "CUSTOMER_ADVANCE", "SUPPLIER_PAYMENT",
+            "EXPENSE_ADDED", "CASH_IN", "CASH_OUT"
+        )
+        val inventoryActions = setOf(
+            "STOCK_ADJUSTMENT", "MEDICINE_STATUS_CHANGE", "BATCH_CREATED", "MEDICINE_CREATED",
+            "EXCEL_IMPORT", "CORRECTION"
+        )
+        val securityActions = setOf(
+            "DEVICE_ACTIVATION", "DEVICE_ACTIVATED", "DEVICE_DEACTIVATION", "DEVICE_DEACTIVATED",
+            "LICENSE_ACTIVATED", "LICENSE_SUSPENDED", "LOGIN", "BACKUP_CREATED", "OFFLINE_CACHE_UPDATED"
+        )
+
+        return logs.filter { log ->
+            // Category check
+            val matchesCategory = when (category) {
+                AuditCategoryFilter.ALL -> true
+                AuditCategoryFilter.FINANCIAL -> log.action in financialActions
+                AuditCategoryFilter.INVENTORY -> log.action in inventoryActions
+                AuditCategoryFilter.SECURITY -> log.action in securityActions
+            }
+
+            // Date filter check
+            val matchesDate = when (dateFilter) {
+                AuditDateFilter.ALL_TIME -> true
+                AuditDateFilter.TODAY -> log.timestamp >= todayStart
+                AuditDateFilter.YESTERDAY -> log.timestamp in (todayStart - 86400000L)..<todayStart
+                AuditDateFilter.LAST_7_DAYS -> log.timestamp >= (todayStart - 6L * 86400000L)
+                AuditDateFilter.THIS_MONTH -> {
+                    val mCal = java.util.Calendar.getInstance()
+                    mCal.set(java.util.Calendar.DAY_OF_MONTH, 1)
+                    mCal.set(java.util.Calendar.HOUR_OF_DAY, 0)
+                    mCal.set(java.util.Calendar.MINUTE, 0)
+                    mCal.set(java.util.Calendar.SECOND, 0)
+                    mCal.set(java.util.Calendar.MILLISECOND, 0)
+                    log.timestamp >= mCal.timeInMillis
+                }
+            }
+
+            // Query check
+            val matchesQuery = if (query.isBlank()) true else {
+                log.action.contains(query, ignoreCase = true) ||
+                log.details.contains(query, ignoreCase = true) ||
+                log.performedBy.contains(query, ignoreCase = true) ||
+                log.userId.contains(query, ignoreCase = true) ||
+                log.clientId.contains(query, ignoreCase = true) ||
+                log.metadata.contains(query, ignoreCase = true) ||
+                log.id.toString() == query.trim().removePrefix("REC-#").removePrefix("#")
+            }
+
+            matchesCategory && matchesDate && matchesQuery
+        }
+    }
 }
+
+// Step 7: Audit Log Viewer Models
+enum class AuditCategoryFilter(val titleBn: String, val titleEn: String, val icon: String) {
+    ALL("সকল রেকর্ড", "All Records", "📋"),
+    FINANCIAL("আর্থিক লেনদেন", "Financial Transactions", "💰"),
+    INVENTORY("স্টক ও ইনভেন্টরি", "Inventory Adjustments", "📦"),
+    SECURITY("নিরাপত্তা ও সিস্টেম", "Security & System", "🛡️")
+}
+
+enum class AuditDateFilter(val titleBn: String, val titleEn: String) {
+    ALL_TIME("সব সময়", "All Time"),
+    TODAY("আজ", "Today"),
+    YESTERDAY("গতকাল", "Yesterday"),
+    LAST_7_DAYS("গত ৭ দিন", "Last 7 Days"),
+    THIS_MONTH("চলতি মাস", "This Month")
+}
+
+data class AuditLogUiState(
+    val searchQuery: String = "",
+    val categoryFilter: AuditCategoryFilter = AuditCategoryFilter.ALL,
+    val dateFilter: AuditDateFilter = AuditDateFilter.ALL_TIME,
+    val logs: List<AuditLogEntity> = emptyList(),
+    val filteredLogs: List<AuditLogEntity> = emptyList(),
+    val selectedLogForDetails: AuditLogEntity? = null,
+    val totalFinancialCount: Int = 0,
+    val totalInventoryCount: Int = 0,
+    val totalSecurityCount: Int = 0,
+    val isImmutableVerified: Boolean = true
+)
 
 // Data models for Step 6
 enum class DateRangeFilter(val titleBn: String, val titleEn: String) {

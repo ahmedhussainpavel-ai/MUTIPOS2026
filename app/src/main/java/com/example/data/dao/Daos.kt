@@ -120,14 +120,26 @@ interface UserDao {
 
 @Dao
 interface AuditLogDao {
-    @Query("SELECT * FROM audit_logs WHERE clientId = :clientId ORDER BY timestamp DESC LIMIT 50")
+    @Query("SELECT * FROM audit_logs WHERE clientId = :clientId ORDER BY timestamp DESC LIMIT 100")
     fun getLogsForClient(clientId: String): Flow<List<AuditLogEntity>>
 
     @Query("SELECT * FROM audit_logs ORDER BY timestamp DESC")
     fun getAllLogs(): Flow<List<AuditLogEntity>>
 
+    @Query("SELECT * FROM audit_logs ORDER BY timestamp DESC")
+    suspend fun getAllLogsDirect(): List<AuditLogEntity>
+
+    @Query("SELECT * FROM audit_logs WHERE timestamp BETWEEN :startTimestamp AND :endTimestamp ORDER BY timestamp DESC")
+    fun getLogsBetween(startTimestamp: Long, endTimestamp: Long): Flow<List<AuditLogEntity>>
+
+    @Query("SELECT * FROM audit_logs WHERE action LIKE :actionFilter || '%' ORDER BY timestamp DESC")
+    fun getLogsByActionPrefix(actionFilter: String): Flow<List<AuditLogEntity>>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertLog(log: AuditLogEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertLogs(logs: List<AuditLogEntity>)
 }
 
 @Dao
